@@ -1,0 +1,13 @@
+:root {
+  --vp-font-family-base: "IBM Plex Sans", system-ui, sans-serif;
+  --vp-font-family-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --vp-c-brand-1: #336791;
+  --vp-c-brand-2: #28547a;
+  --vp-c-brand-3: #336791;
+  --vp-c-brand-soft: #33679122;
+  --vp-c-text-1: #14202b;
+  --vp-c-text-2: #52626f;
+  --vp-c-bg-alt: #f4f6f8;
+}
+.vp-doc img { border: 1px solid #d3dae1; border-radius: 3px; }
+.vp-doc .mermaid { margin: 20px 0; overflow-x: auto; }

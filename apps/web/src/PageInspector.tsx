@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import type { BtreeItem, HeapItem, ItemPointer, PageContents, PageRef, Trace } from "@pgroute/shared";
 import { api } from "./api.ts";
 import { bytes, count, num } from "./format.ts";
+import { Learn } from "./Learn.tsx";
 import { changedItems, hotLinks, lsnToNumber, pageName, type Names } from "./model.ts";
 import { scrollToSelected } from "./WalPanel.tsx";
 
@@ -16,7 +17,7 @@ export function PageInspector(props: Props) {
   const { page, names } = props;
   return (
     <section className="inspector">
-      <h2>Page inspector {page && <span>{pageName(page, names)}</span>}</h2>
+      <h2>Page inspector {page && <span>{pageName(page, names)}</span>} <Learn page="concepts/pages" /></h2>
       {page
         ? <Inspect key={`${page.rel}/${page.fork}/${page.block}`} {...props} page={page} />
         : <p className="hint">Select a page first: click an event, a square in the maps or a WAL record.</p>}

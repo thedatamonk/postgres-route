@@ -3,6 +3,7 @@ node_modules/
 data/
 *.sqlite
 dist/
+.vitepress/cache/
 build/
 .env*
 *.log

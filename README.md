@@ -18,6 +18,8 @@ The first build compiles Postgres (5-15 minutes). The first start loads the samp
 
 If your database is older than `users_spaced`, press "Reset data" to add it.
 
+**Documentation:** [docs/guide](docs/guide/index.md), also in the app under "Docs" (http://127.0.0.1:5173/docs/). It covers the views, the ideas behind them and five tutorials.
+
 New here? Press "Take the tour": ten short steps with real queries. Its text is in [apps/web/src/tour/steps.ts](apps/web/src/tour/steps.ts).
 
 Or without the browser:
@@ -52,6 +54,8 @@ There is no login and the API runs SQL as superuser, so it only accepts requests
 
 The **web app** (`apps/web`) draws the saved trace. To work on it with live reload: `docker compose stop web`, then `npm install` and `npm run dev -w @pgroute/web`.
 
+The **docs** (`apps/docs`) are the Markdown files in `docs/guide`, built with VitePress and served by the web app. To preview them while writing: `npm run dev -w @pgroute/docs`.
+
 The trace shape is defined once, in [packages/shared/src/index.ts](packages/shared/src/index.ts).
 
 ## Check it
@@ -59,6 +63,7 @@ The trace shape is defined once, in [packages/shared/src/index.ts](packages/shar
 ```
 npm install
 npm run typecheck
+npm run check:docs # links and images in the docs, and the links from the app to them
 npm test          # matching, diff and timeline logic, no Docker needed
 npm run check     # end to end, against the running stack; resets the sample tables
 ```

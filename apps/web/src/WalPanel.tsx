@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PageRef, Trace, WalRecord } from "@pgroute/shared";
 import { bytes, count, num } from "./format.ts";
+import { Learn } from "./Learn.tsx";
 import { samePage } from "./maps.ts";
 import { isCatalogRecord, pageName, recordName, type Names } from "./model.ts";
 
@@ -51,7 +52,7 @@ export function WalPanel({ trace, names, selected, onSelect }: Props) {
   );
   return (
     <section className="walpanel">
-      <h2>WAL <span>{total > 0 && `${count(total, "record")}, ${size(records)}`}{total > records.length && ` in the first ${num(records.length)}`}</span></h2>
+      <h2>WAL <span>{total > 0 && `${count(total, "record")}, ${size(records)}`}{total > records.length && ` in the first ${num(records.length)}`}</span> <Learn page="concepts/wal" /></h2>
       <p className="hint">
         The log Postgres writes before it changes a page's file. After a checkpoint, the first change to a page also logs a copy of that page, called a page image.
       </p>

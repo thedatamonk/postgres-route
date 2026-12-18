@@ -1,0 +1,16 @@
+{
+  "name": "@pgroute/docs",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build"
+  },
+  "devDependencies": {
+    "@fontsource/ibm-plex-mono": "^5.0.0",
+    "@fontsource/ibm-plex-sans": "^5.0.0",
+    "mermaid": "^13.0.0",
+    "vitepress": "^1.6.4"
+  }
+}

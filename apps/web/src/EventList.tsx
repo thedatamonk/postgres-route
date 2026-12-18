@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { PageRef } from "@pgroute/shared";
 import { count, duration } from "./format.ts";
+import { Learn } from "./Learn.tsx";
 import { concerns } from "./maps.ts";
 import { describeGroup, describeMark, fold, inRange, pageName, type Group, type Mark, type Model, type Names, type Range } from "./model.ts";
 
@@ -38,7 +39,7 @@ export function EventList({ model, names, range, selected, onSelect, onlyPage, o
     );
   return (
     <section className="events">
-      <h2>Events <span>{count(marks.length, "event")} in {count(groups.length, "line")}{zoomed && ", zoomed range only"}</span></h2>
+      <h2>Events <span>{count(marks.length, "event")} in {count(groups.length, "line")}{zoomed && ", zoomed range only"}</span> <Learn page="views#event-list" /></h2>
       {groups.length === 0 && <p className="hint">No events here.</p>}
       <ol>
         {groups.slice(0, limit).map((g) => (

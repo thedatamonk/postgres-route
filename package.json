@@ -12,12 +12,18 @@
   "scripts": {
     "typecheck": "tsc --noEmit && tsc --noEmit -p apps/web",
     "test": "node --test \"apps/**/*.test.ts\"",
-    "check": "node scripts/check.ts"
+    "check": "node scripts/check.ts",
+    "check:docs": "node scripts/check-docs.ts"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^22.20.8",
     "@types/pg": "^8.23.1",
     "typescript": "^7.1.2"
+  },
+  "overrides": {
+    "vitepress": {
+      "vite": "^6.4.6"
+    }
   }
 }

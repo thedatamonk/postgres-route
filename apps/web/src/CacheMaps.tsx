@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { PageRef } from "@pgroute/shared";
 import { num } from "./format.ts";
+import { Learn } from "./Learn.tsx";
 import { GROUP, groupOf, overview, sameFile, samePage, type Change, type FileMap, type FileRef } from "./maps.ts";
 import { forkName, type Names } from "./model.ts";
 
@@ -43,6 +44,7 @@ export function CacheMaps({ map, files, names, groups, selected, onFile, onGroup
     <section className="maps">
       <div className="bar">
         <h2>Cache maps</h2>
+        <Learn page="concepts/os-cache" />
         <select aria-label="Table or index" value={id(map.file)} onChange={(e) => onFile(files.find((f) => id(f) === e.target.value)!)}>
           {files.map((f) => <option key={id(f)} value={id(f)}>{forkName({ ...f, block: 0 }, names)}</option>)}
         </select>

@@ -3,4 +3,5 @@ data
 phase0/out
 **/node_modules
 **/dist
-docs
+docs/screenshots
+**/.vitepress/cache

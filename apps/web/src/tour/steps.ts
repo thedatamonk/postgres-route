@@ -12,6 +12,8 @@ export interface TourStep {
   /** CSS selector of the panel to highlight. */
   target: string;
   text: string;
+  /** Docs page that explains more, see docs/guide. */
+  learn: string;
   /** Which of the tour's runs to show. */
   shows?: RunName;
   /** Table or index to open in the cache maps. */
@@ -34,11 +36,13 @@ const LOOKUP = "SELECT * FROM users WHERE id = 520";
 export const steps: TourStep[] = [
   {
     title: "Type SQL, see what Postgres did",
+    learn: "index",
     target: "aside",
     text: "You type SQL here and it runs on a real Postgres. While it runs, a tracer records every page Postgres touches. We call that a traced request. Each one is saved in the history below, so you can always come back to it.",
   },
   {
     title: "A cold lookup",
+    learn: "concepts/buffer-pool",
     target: ".timeline",
     shows: "cold",
     text: "Postgres stores tables in pages of 8 KB and keeps recently used ones in memory, in its buffer pool. Let's empty that memory first, then look up one user. This shows the slowest case: nothing is ready yet.",
@@ -51,12 +55,14 @@ export const steps: TourStep[] = [
   },
   {
     title: "The same story as a list",
+    learn: "views#event-list",
     target: ".columns",
     shows: "cold",
     text: "Events of the same kind are folded into one line, so a big query stays readable. Find the line that starts with \"users block\" and open it, then click the miss inside. That is the page holding the row you asked for. The box on the right shows where that page was before and after.",
   },
   {
     title: "Two caches, not one",
+    learn: "concepts/os-cache",
     target: ".maps",
     shows: "cold",
     map: "users_pkey",
@@ -64,6 +70,7 @@ export const steps: TourStep[] = [
   },
   {
     title: "The same lookup, now warm",
+    learn: "tutorials/cold-and-warm",
     target: ".timeline",
     shows: "warm",
     text: "The pages are in memory now. Run exactly the same lookup again and compare.",
@@ -75,6 +82,7 @@ export const steps: TourStep[] = [
   },
   {
     title: "An update on packed pages",
+    learn: "concepts/mvcc",
     target: ".maps",
     shows: "packed",
     map: "users_pkey",
@@ -89,6 +97,7 @@ export const steps: TourStep[] = [
   },
   {
     title: "The same update with room to spare",
+    learn: "concepts/hot",
     target: ".maps",
     shows: "spaced",
     map: "users_spaced_pkey",
@@ -101,6 +110,7 @@ export const steps: TourStep[] = [
   },
   {
     title: "Look inside the page",
+    learn: "concepts/pages",
     target: ".inspector",
     shows: "spaced",
     page: "users_spaced",
@@ -108,6 +118,7 @@ export const steps: TourStep[] = [
   },
   {
     title: "Reading the whole table",
+    learn: "concepts/ring-buffer",
     target: ".maps",
     shows: "scan",
     map: "users",
@@ -121,6 +132,7 @@ export const steps: TourStep[] = [
   },
   {
     title: "The plan, and where to go next",
+    learn: "concepts/plans",
     target: ".plan-panel",
     shows: "scan",
     text: "Before running SQL, Postgres picks a plan: the steps it will take. Read it from the bottom up, and compare the pages read in each step with the timeline. From here, try your own SQL. A good start: SELECT * FROM orders WHERE user_id = 520, first cold, then again.",

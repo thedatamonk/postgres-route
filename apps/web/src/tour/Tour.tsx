@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Learn } from "../Learn.tsx";
 import { fill, type TourRuns } from "./fill.ts";
 import { steps } from "./steps.ts";
 
@@ -77,6 +78,7 @@ export function Tour({ index, runs, busy, error, onGo, onRun, onExit }: Props) {
         <p className="count">Step {index + 1} of {steps.length}</p>
         <h2 id="tour-title">{step.title}</h2>
         <p aria-live="polite">{fill(ran ? step.run!.after : step.text, runs, step.shows)}</p>
+        <p><Learn page={step.learn} /></p>
         {step.run && !ran && (
           <>
             {step.run.warning && <p className="warning">{step.run.warning}</p>}

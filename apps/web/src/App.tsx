@@ -6,6 +6,7 @@ import { EventList } from "./EventList.tsx";
 import { count, num } from "./format.ts";
 import { buildFileMap, groupOf, initialGroups, sameFile, touchedFiles, type FileRef } from "./maps.ts";
 import { buildModel, relationNames, type Mark, type Range } from "./model.ts";
+import { Learn } from "./Learn.tsx";
 import { PageInspector } from "./PageInspector.tsx";
 import { PlanTree } from "./PlanTree.tsx";
 import { ResultTable, SelectedPage, Summary } from "./Panels.tsx";
@@ -115,6 +116,7 @@ export function App() {
       <header>
         <h1>postgres-route</h1>
         <p role="status" className={message?.bad ? "bad" : ""}>{busy ? `${busy}...` : message?.text}</p>
+        <Learn page="index">Docs</Learn>
         <button onClick={startTour} disabled={!!busy || !!tour}>Take the tour</button>
       </header>
 

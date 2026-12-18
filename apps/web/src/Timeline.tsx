@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { PageRef } from "@pgroute/shared";
 import { count, duration, num } from "./format.ts";
+import { Learn } from "./Learn.tsx";
 import { concerns } from "./maps.ts";
 import { describeMark, firstAtOrAfter, inRange, type LaneId, type Mark, type Model, type Names, type Range } from "./model.ts";
 
@@ -275,6 +276,7 @@ export function Timeline(props: Props) {
     <section className="timeline">
       <div className="bar">
         <h2>Timeline</h2>
+        <Learn page="concepts/read-path" />
         <ul className="legend">
           {dense && <li>Buffer pool bars: taller = more pages requested</li>}
           <li><i className="miss" />miss</li>

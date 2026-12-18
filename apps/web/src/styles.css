@@ -27,6 +27,8 @@ button {
 button:hover:not(:disabled) { border-color: var(--blue); }
 button:disabled { color: #71808d; cursor: default; background: #f2f4f6; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.learn { font-size: 13px; font-weight: 400; color: var(--blue); text-underline-offset: 2px; }
+h2 .learn { margin-left: 8px; }
 .hint { color: var(--soft); font-size: 13px; }
 .bad { color: var(--rust); }
 
@@ -40,6 +42,7 @@ header p { margin-left: auto; font-size: 13px; color: #c9d6e2; }
 header p.bad { color: #ffb8a3; }
 header button { min-height: 32px; color: #fff; background: none; border-color: #5d7183; }
 header button:hover:not(:disabled) { border-color: #fff; }
+header .learn { color: #fff; font-size: 14px; }
 header button:disabled { color: #9fb0bf; background: none; }
 
 aside { padding: 16px; background: var(--paper); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }

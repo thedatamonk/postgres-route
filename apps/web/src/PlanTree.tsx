@@ -1,4 +1,5 @@
 import { num } from "./format.ts";
+import { Learn } from "./Learn.tsx";
 
 /** The fields we use from auto_explain's JSON. */
 interface PlanNode {
@@ -39,7 +40,7 @@ export function PlanTree({ plans }: { plans: unknown[] }) {
   if (plans.length === 0) return null;
   return (
     <section className="panel plan-panel">
-      <h2>Plan</h2>
+      <h2>Plan <Learn page="concepts/plans" /></h2>
       <div className="scroll">
         <table className="plan">
           <thead><tr><th>Step</th><th>Time</th><th>Rows</th><th>Hit</th><th>Read</th><th>Dirtied</th></tr></thead>
