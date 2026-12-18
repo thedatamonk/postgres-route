@@ -1,0 +1,55 @@
+services:
+  postgres:
+    build:
+      context: .
+      dockerfile: docker/postgres/Dockerfile
+      args:
+        PG_VERSION: "19.0"
+    image: postgres-route/postgres:19-dtrace
+    container_name: pgroute-postgres
+    # Needed for bpftrace (uprobes/USDT) and for dropping the OS page cache.
+    privileged: true
+    init: true
+    ports:
+      - "127.0.0.1:5433:5432"  # 5432 is taken by the Postgres installed on the Mac
+      # The agent's port 7070 is deliberately not published.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./phase0:/phase0:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-q"]
+      interval: 2s
+      retries: 30
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+    container_name: pgroute-backend
+    init: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://postgres@postgres:5432/postgres
+      AGENT_URL: http://postgres:7070
+    ports:
+      - "127.0.0.1:4000:4000"
+    volumes:
+      - ./data:/app/data
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: pgroute-web
+    init: true
+    depends_on:
+      - backend
+    environment:
+      API_URL: http://backend:4000
+    ports:
+      - "127.0.0.1:5173:5173"
+
+volumes:
+  pgdata:

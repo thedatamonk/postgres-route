@@ -1,0 +1,109 @@
+/*
+ * Phase 0 tracer. Prints one JSON line per Postgres event for the session
+ * running a query that contains the marker "trace:phase0".
+ * File reads (smgr-md-read) are printed from ANY process while a marked
+ * query runs, tagged with pid, to catch I/O done by other processes.
+ *
+ * Probe arguments (PostgreSQL 19 docs, "Dynamic Tracing"):
+ *   buffer-read-start  (fork, block, spcOid, dbOid, relNumber, backend)
+ *   buffer-read-done   (..., found)
+ *   smgr-md-read-done  (fork, block, spc, db, rel, backend, bytesRead, bytesRequested)
+ *   buffer-flush-start (fork, block, spc, db, rel)
+ *   wal-insert         (rmgr id, info)
+ */
+BEGIN { printf("TRACER_READY\n"); }
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:query__start
+/ strcontains(str(arg0, 64), "trace:phase0") /
+{
+  @on[pid] = 1; @t0[pid] = nsecs; @active = 1; @start = nsecs;
+  printf("{\"t_ns\":0,\"pid\":%d,\"ev\":\"query_start\",\"sql\":\"%s\"}\n", pid, str(arg0));
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:query__done
+/ @on[pid] /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"query_done\"}\n", nsecs - @t0[pid], pid);
+  delete(@on, pid); delete(@t0, pid); @active = 0;
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__read__start
+/ @on[pid] /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"buffer_read_start\",\"fork\":%d,\"block\":%u,\"db\":%u,\"rel\":%u}\n",
+         nsecs - @t0[pid], pid, arg0, arg1, arg3, arg4);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__read__done
+/ @on[pid] /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"buffer_read_done\",\"fork\":%d,\"block\":%u,\"db\":%u,\"rel\":%u,\"found\":%d}\n",
+         nsecs - @t0[pid], pid, arg0, arg1, arg3, arg4, arg6);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:smgr__md__read__start
+/ @active /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"file_read_start\",\"fork\":%d,\"block\":%u,\"rel\":%u}\n",
+         nsecs - @start, pid, arg0, arg1, arg4);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:smgr__md__read__done
+/ @active /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"file_read_done\",\"fork\":%d,\"block\":%u,\"rel\":%u,\"bytes\":%d,\"requested\":%d}\n",
+         nsecs - @start, pid, arg0, arg1, arg4, arg6, arg7);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__flush__start
+/ @active /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"buffer_flush_start\",\"fork\":%d,\"block\":%u,\"rel\":%u}\n",
+         nsecs - @start, pid, arg0, arg1, arg4);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:wal__insert
+/ @on[pid] /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"wal_insert\",\"rmgr\":%d,\"info\":%d}\n",
+         nsecs - @t0[pid], pid, arg0, arg1);
+}
+
+/*
+ * File reads. Postgres 19 reads buffers through mdstartreadv(), which has no
+ * USDT probe, so trace the system calls it makes instead. A count showed only
+ * pread64 and preadv are used (never preadv2 or read). One read can cover many
+ * blocks. The comm check comes first so other containers' processes are skipped.
+ */
+tracepoint:syscalls:sys_enter_pread64
+/ comm == "postgres" && @on[pid] /
+{
+  @rd_t[tid] = nsecs; @rd_fd[tid] = (int64)args.fd;
+  @rd_off[tid] = (int64)args.pos; @rd_size[tid] = (int64)args.count;
+}
+
+tracepoint:syscalls:sys_enter_preadv
+/ comm == "postgres" && @on[pid] /
+{
+  @rd_t[tid] = nsecs; @rd_fd[tid] = (int64)args.fd;
+  @rd_off[tid] = (int64)args.pos_l;
+  // Requested size = sum of the buffers. io_combine_limit (16 blocks) caps vlen at 16.
+  $size = (int64)0; $i = (uint64)0;
+  unroll(16) {
+    if ($i < args.vlen) { $size += (int64)(args.vec + $i)->iov_len; }
+    $i++;
+  }
+  @rd_size[tid] = $size;
+}
+
+tracepoint:syscalls:sys_exit_pread64,
+tracepoint:syscalls:sys_exit_preadv
+/ comm == "postgres" && @rd_t[tid] /
+{
+  printf("{\"t_ns\":%lld,\"pid\":%d,\"ev\":\"file_read\",\"fd\":%d,\"offset\":%lld,\"requested\":%lld,\"block_in_segment\":%lld,\"blocks\":%lld,\"bytes\":%lld,\"latency_ns\":%lld}\n",
+         nsecs - @t0[pid], pid, @rd_fd[tid], @rd_off[tid], @rd_size[tid],
+         @rd_off[tid] / 8192, @rd_size[tid] / 8192, args.ret, nsecs - @rd_t[tid]);
+  delete(@rd_t, tid); delete(@rd_fd, tid); delete(@rd_off, tid); delete(@rd_size, tid);
+}
+
+END { clear(@rd_t); clear(@rd_fd); clear(@rd_off); clear(@rd_size); clear(@on); clear(@t0); clear(@active); clear(@start); }

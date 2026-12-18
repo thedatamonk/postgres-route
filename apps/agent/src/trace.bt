@@ -1,0 +1,109 @@
+/*
+ * Traces one Postgres session. Usage: bpftrace trace.bt PID
+ * Prints one JSON line per event; the shapes are TraceEvent in packages/shared.
+ * Grew out of phase0/trace.bt, which explains the file-read part.
+ *
+ * Probe arguments (src/backend/utils/probes.d):
+ *   buffer-read-start  (fork, block, spc, db, rel, backend)
+ *   buffer-read-done   (..., found)
+ *   buffer-extend-done (fork, spc, db, rel, backend, extended_by, first_block)
+ *   buffer-flush-start (fork, block, spc, db, rel)
+ *   wal-insert         (rmgr id, info)
+ */
+BEGIN { printf("TRACER_READY\n"); }
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:query__start
+/ pid == $1 && !@seen /   // only the first query after the trace starts
+{
+  @seen = 1; @on = 1; @t0 = nsecs;
+  printf("{\"t_ns\":0,\"ev\":\"query_start\"}\n");
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:query__done
+/ pid == $1 && @on /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"query_done\"}\n", nsecs - @t0);
+  @on = 0;
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__read__start
+/ pid == $1 && @on /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"buffer_read_start\",\"fork\":%d,\"block\":%u,\"db\":%u,\"rel\":%u}\n",
+         nsecs - @t0, arg0, arg1, arg3, arg4);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__read__done
+/ pid == $1 && @on /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"buffer_read_done\",\"fork\":%d,\"block\":%u,\"db\":%u,\"rel\":%u,\"found\":%d}\n",
+         nsecs - @t0, arg0, arg1, arg3, arg4, arg6);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__extend__done
+/ pid == $1 && @on /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"buffer_extend\",\"fork\":%d,\"block\":%u,\"blocks\":%u,\"db\":%u,\"rel\":%u}\n",
+         nsecs - @t0, arg0, arg6, arg5, arg2, arg3);
+}
+
+usdt:/usr/local/pgsql/bin/postgres:postgresql:buffer__flush__start
+/ pid == $1 && @on /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"buffer_flush_start\",\"fork\":%d,\"block\":%u,\"db\":%u,\"rel\":%u}\n",
+         nsecs - @t0, arg0, arg1, arg3, arg4);
+}
+
+/*
+ * The wal-insert probe fires inside XLogInsert(), which then returns the
+ * position just after the new record (its end LSN). That LSN tells us exactly
+ * which WAL records this session wrote.
+ */
+usdt:/usr/local/pgsql/bin/postgres:postgresql:wal__insert
+/ pid == $1 && @on /
+{
+  @wal_rmgr = arg0; @wal_info = arg1; @in_wal = 1;
+}
+
+uretprobe:/usr/local/pgsql/bin/postgres:XLogInsert
+/ pid == $1 && @on && @in_wal /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"wal_insert\",\"rmgr\":%d,\"info\":%d,\"end_lsn\":%llu}\n",
+         nsecs - @t0, @wal_rmgr, @wal_info, retval);
+  @in_wal = 0;
+}
+
+/* File reads. The comm check comes first so other containers' processes are skipped. */
+tracepoint:syscalls:sys_enter_pread64
+/ comm == "postgres" && pid == $1 && @on /
+{
+  @rd_t = nsecs; @rd_fd = (uint64)args.fd;
+  @rd_off = (uint64)args.pos; @rd_size = (uint64)args.count;
+}
+
+tracepoint:syscalls:sys_enter_preadv
+/ comm == "postgres" && pid == $1 && @on /
+{
+  @rd_t = nsecs; @rd_fd = (uint64)args.fd; @rd_off = (uint64)args.pos_l;
+  // Requested size = sum of the buffers. io_combine_limit (16 blocks) caps vlen at 16.
+  $size = (uint64)0; $i = (uint64)0;
+  unroll(16) {
+    if ($i < args.vlen) { $size += (uint64)(args.vec + $i)->iov_len; }
+    $i++;
+  }
+  @rd_size = $size;
+}
+
+tracepoint:syscalls:sys_exit_pread64,
+tracepoint:syscalls:sys_exit_preadv
+/ comm == "postgres" && pid == $1 && @on && @rd_t /
+{
+  printf("{\"t_ns\":%lld,\"ev\":\"file_read\",\"fd\":%d,\"offset\":%llu,\"block_in_segment\":%llu,\"blocks\":%llu,\"bytes\":%lld,\"latency_ns\":%lld}\n",
+         nsecs - @t0, @rd_fd, @rd_off, @rd_off / 8192, @rd_size / 8192, args.ret, nsecs - @rd_t);
+  @rd_t = 0;
+}
+
+END {
+  clear(@seen); clear(@on); clear(@t0); clear(@in_wal); clear(@wal_rmgr); clear(@wal_info);
+  clear(@rd_t); clear(@rd_fd); clear(@rd_off); clear(@rd_size);
+}

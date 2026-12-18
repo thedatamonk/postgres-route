@@ -1,0 +1,11 @@
+phase0/out/
+node_modules/
+data/
+*.sqlite
+dist/
+build/
+.env*
+*.log
+.DS_Store
+*.sqlite-*
+pgdata/
