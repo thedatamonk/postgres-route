@@ -2,7 +2,7 @@
 // Prints the numbers it saw, so a failure shows what was different.
 // It starts by resetting the sample tables (users, users_spaced, orders), so edits to them are lost.
 import assert from "node:assert/strict";
-import type { PageChange, PageContents, RelationDiff, Trace } from "@pgroute/shared";
+import type { Catalog, PageChange, PageContents, RelationDiff, Rows, RunListItem, Trace } from "@pgroute/shared";
 
 const API = process.env.API_URL ?? "http://127.0.0.1:4000";
 
@@ -129,5 +129,41 @@ assert.ok(spaced.indexRecords === 0 && spaced.dirtyIndex.length === 0, "the inde
   assert.ok(Math.abs(requested - 10_300) < 200, "about 10,300 pages");
   assert.equal(unmatched, 0);
   assert.ok(inPool(trace.after) < 410, "the scan must not fill the pool (under 10% of it)");
+}
+
+// 4. The Data tab: reads tables, cannot write, leaves no trace
+{
+  const get = async <T>(path: string) => (await (await fetch(API + path)).json()) as T;
+  const runsBefore = (await get<RunListItem[]>("/runs"))[0]!.id;
+  const { tables, foreignKeys } = await get<Catalog>("/catalog");
+  const spacedTable = tables.find((t) => t.name === "users_spaced")!;
+  assert.equal(spacedTable.fillfactor, 90);
+  assert.deepEqual(tables.find((t) => t.name === "users")!.columns.filter((c) => c.primaryKey).map((c) => c.name), ["id"]);
+  assert.deepEqual(foreignKeys.map((f) => [f.from.table, f.from.columns, f.to.table, f.to.columns]), [["orders", ["user_id"], "users", ["id"]]]);
+
+  const users = { schema: "public", table: "users" };
+  const second = await post<Rows>("/browse/rows", { ...users, page: 1, sort: { column: "id", desc: false } });
+  assert.deepEqual(second.columns.slice(0, 4), ["ctid", "xmin", "xmax", "id"]);
+  assert.deepEqual([second.rows.length, second.rows[0]![3], second.more], [50, "51", true]);
+  const one = await post<Rows>("/browse/rows", { ...users, page: 0, where: "id = 520 -- comment" });
+  assert.deepEqual([one.rows.length, one.more], [1, false]);
+  const [, block, lp] = /^\((\d+),(\d+)\)$/.exec(one.rows[0]![0]!)!;
+  const { body } = await inspect(tables.find((t) => t.name === "users")!.relfilenode!, Number(block));
+  assert.ok(body.kind === "heap" && body.items.find((i) => i.lp === Number(lp))!.values![0] === "520", "the ctid leads to the row on its page");
+
+  const refused = [
+    "DELETE FROM users", "SELECT 1; DROP TABLE users", "SELECT 1; COMMIT; DROP TABLE users",
+    "WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d", "SELECT * FROM users FOR UPDATE",
+    "SELECT pg_read_file('/etc/passwd')", "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usesysid = 10", "SELECT nope",
+  ];
+  for (const sql of refused) {
+    const res = await fetch(`${API}/browse/sql`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ sql }) });
+    console.log(`  refused: ${sql}\n    ${((await res.json()) as { message: string }).message}`);
+    assert.equal(res.status, 400, sql);
+  }
+  const sneaky = await fetch(`${API}/browse/rows`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ...users, page: 0, where: "true); DROP TABLE users; --" }) });
+  assert.equal(sneaky.status, 400);
+  assert.equal((await post<Rows>("/browse/sql", { sql: "SELECT count(*) FROM users;" })).rows[0]![0], "1000000");
+  assert.equal((await get<RunListItem[]>("/runs"))[0]!.id, runsBefore, "browsing is not in the history");
 }
 console.log("\nAll checks passed.");

@@ -46,6 +46,10 @@ FROM generate_series(1, 300000) AS g;
 
 CREATE INDEX orders_user_id_idx ON orders(user_id);
 
+COMMENT ON TABLE users IS 'One million users. The pages are packed full, so an update has to move the row to another page.';
+COMMENT ON TABLE users_spaced IS 'The same users, but pages are filled to 90%, so an update can stay on the same page (a HOT update).';
+COMMENT ON TABLE orders IS 'Orders, each belonging to a user. Has a second index, on user_id.';
+
 VACUUM ANALYZE users;
 VACUUM ANALYZE users_spaced;
 VACUUM ANALYZE orders;

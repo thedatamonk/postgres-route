@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import Fastify from "fastify";
+import type { RowsRequest } from "@pgroute/shared";
 import { agent } from "./agent.ts";
-import { admin, query, traced } from "./db.ts";
+import { readCatalog, runReadOnly, tableRows } from "./browse.ts";
+import { admin, browser, query, traced } from "./db.ts";
 import { readPage } from "./page.ts";
 import { traceSql } from "./run.ts";
 import { getTrace, listRuns, saveTrace } from "./store.ts";
@@ -57,6 +59,33 @@ app.get<{ Params: { rel: number; fork: number; block: number } }>(
     reply.code(404).send({ error: "This page no longer exists. Its table was probably reloaded or rewritten since this run." }),
 );
 
+// The Data tab. Not traced and not kept, but these wait for a running trace, because they use the same caches.
+app.get("/catalog", () => exclusive(readCatalog));
+app.post<{ Body: RowsRequest }>(
+  "/browse/rows",
+  {
+    schema: {
+      body: {
+        type: "object",
+        required: ["schema", "table", "page"],
+        properties: {
+          schema: { type: "string" },
+          table: { type: "string" },
+          where: { type: "string" },
+          sort: { type: "object", required: ["column", "desc"], properties: { column: { type: "string" }, desc: { type: "boolean" } } },
+          page: { type: "integer", minimum: 0, maximum: 1e9 },
+        },
+      },
+    },
+  },
+  (req) => exclusive(() => tableRows(req.body)),
+);
+app.post<{ Body: { sql: string } }>(
+  "/browse/sql",
+  { schema: { body: { type: "object", required: ["sql"], properties: { sql: { type: "string", minLength: 1 } } } } },
+  (req) => exclusive(() => runReadOnly(req.body.sql)),
+);
+
 app.post("/actions/checkpoint", () => run("CHECKPOINT"));
 app.post("/actions/vacuum", () => run("VACUUM"));
 
@@ -90,6 +119,6 @@ await app.listen({ host: "0.0.0.0", port: 4000 });
 for (const signal of ["SIGTERM", "SIGINT"] as const)
   process.once(signal, async () => {
     await app.close();
-    await Promise.all([traced.close(), admin.close()]);
+    await Promise.all([traced.close(), admin.close(), browser.close()]);
     process.exit(0);
   });

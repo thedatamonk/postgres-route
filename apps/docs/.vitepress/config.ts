@@ -49,6 +49,7 @@ export default defineConfig({
       ] },
       { text: "Reference", items: [
         { text: "Reading the views", link: "/views" },
+        { text: "Browsing the data", link: "/data" },
         { text: "How it works", link: "/how-it-works" },
         { text: "Accuracy and limits", link: "/limits" },
         { text: "Troubleshooting", link: "/troubleshooting" },

@@ -1,31 +1,36 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { BtreeItem, HeapItem, ItemPointer, PageContents, PageRef, Trace } from "@pgroute/shared";
 import { api } from "./api.ts";
+import type { RowPlace } from "./DataView.tsx";
 import { bytes, count, num } from "./format.ts";
 import { Learn } from "./Learn.tsx";
 import { changedItems, hotLinks, lsnToNumber, pageName, type Names } from "./model.ts";
+import { samePage } from "./maps.ts";
 import { scrollToSelected } from "./WalPanel.tsx";
 
 interface Props {
-  trace: Trace;
+  trace: Trace | null; // null: no run to compare the page with
   names: Names;
   page: PageRef | null;
+  /** A row picked on the Data tab: its page is read at once, with this row selected. */
+  jump: RowPlace | null;
   onPage: (p: PageRef) => void;
 }
 
 export function PageInspector(props: Props) {
   const { page, names } = props;
+  const jump = page && props.jump && samePage(page, props.jump.page) ? props.jump : null;
   return (
     <section className="inspector">
       <h2>Page inspector {page && <span>{pageName(page, names)}</span>} <Learn page="concepts/pages" /></h2>
       {page
-        ? <Inspect key={`${page.rel}/${page.fork}/${page.block}`} {...props} page={page} />
+        ? <Inspect key={`${page.rel}/${page.fork}/${page.block}/${jump?.clicked}`} {...props} jump={jump} page={page} />
         : <p className="hint">Select a page first: click an event, a square in the maps or a WAL record.</p>}
     </section>
   );
 }
 
-function Inspect({ trace, names, page, onPage }: Props & { page: PageRef }) {
+function Inspect({ trace, names, page, jump, onPage }: Props & { page: PageRef }) {
   const [contents, setContents] = useState<PageContents | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,9 +45,16 @@ function Inspect({ trace, names, page, onPage }: Props & { page: PageRef }) {
       setBusy(false);
     }
   }
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (jump) void read();
+  }, []);
+  useEffect(() => {
+    if (jump && contents) box.current?.closest("section")?.scrollIntoView(); // once the page is drawn, so there is room to scroll
+  }, [contents]);
   return (
     <>
-      <div className="read">
+      <div className="read" ref={box}>
         <button onClick={() => void read()} disabled={busy}>{busy ? "Reading..." : contents ? "Read it again" : "Read this page"}</button>
         <p className="hint">
           {contents
@@ -51,18 +63,18 @@ function Inspect({ trace, names, page, onPage }: Props & { page: PageRef }) {
         </p>
       </div>
       {error && <p className="error" role="alert">{error}</p>}
-      {contents && <Contents trace={trace} names={names} contents={contents} onPage={onPage} />}
+      {contents && <Contents trace={trace} names={names} contents={contents} lp={jump?.lp ?? null} onPage={onPage} />}
     </>
   );
 }
 
-function Contents({ trace, names, contents, onPage }: Omit<Props, "page"> & { contents: PageContents }) {
+function Contents({ trace, names, contents, lp, onPage }: Omit<Props, "page" | "jump"> & { contents: PageContents; lp: number | null }) {
   const { header, body } = contents;
-  const changedSince = lsnToNumber(header.lsn) > lsnToNumber(trace.after.lsn);
+  const changedSince = trace !== null && lsnToNumber(header.lsn) > lsnToNumber(trace.after.lsn);
   // Item numbers in WAL only fit the page if nothing has changed it since.
-  const changed = new Set(changedSince ? [] : changedItems(trace, contents));
+  const changed = new Set(!trace || changedSince ? [] : changedItems(trace, contents));
   const links = body.kind === "heap" ? hotLinks(body.items, contents.block) : [];
-  const [item, setItem] = useState<number | null>([...changed][0] ?? links[0]?.from ?? null);
+  const [item, setItem] = useState<number | null>(lp ?? [...changed][0] ?? links[0]?.from ?? null);
   const free = Math.max(header.upper - header.lower, 0);
   const facts: [string, string][] = [
     ["Last change (LSN)", header.lsn],

@@ -1,4 +1,4 @@
-import type { PageContents, PageRef, RunListItem, Trace } from "@pgroute/shared";
+import type { Catalog, PageContents, PageRef, Rows, RowsRequest, RunListItem, Trace } from "@pgroute/shared";
 
 async function call<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/api${path}`, body === undefined ? {} : {
@@ -24,6 +24,9 @@ export const api = {
   trace: (id: number) => call<Trace>(`/runs/${id}`),
   run: (sql: string) => call<Trace>("/runs", { sql }),
   page: (p: PageRef) => call<PageContents>(`/pages/${p.rel}/${p.fork}/${p.block}`),
+  catalog: () => call<Catalog>("/catalog"),
+  rows: (request: RowsRequest) => call<Rows>("/browse/rows", request),
+  browse: (sql: string) => call<Rows>("/browse/sql", { sql }),
   /** checkpoint and vacuum are traced and return their trace. */
   action: (name: Action) => call<Trace | { ok: true }>(`/actions/${name}`, {}),
 };

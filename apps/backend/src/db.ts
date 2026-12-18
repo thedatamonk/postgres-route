@@ -1,5 +1,5 @@
-// Two long-lived Postgres sessions: one runs the user's SQL and is traced, the
-// other takes snapshots, so our own queries never show up in a trace.
+// Three long-lived Postgres sessions: one runs the user's SQL and is traced, one
+// takes snapshots, and one serves the Data tab. Only the first shows up in a trace.
 import pg from "pg";
 import type { Trace } from "@pgroute/shared";
 
@@ -37,6 +37,16 @@ class Session {
 export const traced = new Session("SET max_parallel_workers_per_gather = 0; SET statement_timeout = '60s'");
 // auto_explain logs every plan; keep our own snapshot queries out of the log.
 export const admin = new Session("SET auto_explain.log_min_duration = -1");
+
+// For the Data tab. Read-only mode alone would still let a superuser write files with COPY,
+// so this session also takes a role that can do nothing but read tables.
+// Synchronized scans may start in the middle of a table, which would mix up the pages of the grid.
+export const browser = new Session(`
+  SET auto_explain.log_min_duration = -1;
+  SET statement_timeout = '10s';
+  SET synchronize_seqscans = off;
+  SET default_transaction_read_only = on;
+  SET ROLE pg_read_all_data`);
 
 export async function query<T extends pg.QueryResultRow>(sql: string, values?: unknown[]): Promise<T[]> {
   return (await (await admin.client()).query<T>(sql, values)).rows;

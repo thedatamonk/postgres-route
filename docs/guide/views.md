@@ -1,6 +1,8 @@
 # Reading the views
 
-Everything on the page describes one run: the one selected in the **History**. The views are linked. Select a page in one, and the others follow.
+This page is about the **Workbench** tab. For the other one, see [browsing the data](./data.md).
+
+Everything here describes one run: the one selected in the **History**. The views are linked. Select a page in one, and the others follow.
 
 ## Controls
 

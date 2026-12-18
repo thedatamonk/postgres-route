@@ -225,3 +225,73 @@ export interface PageContents extends PageRef {
 }
 
 export type RunListItem = Pick<Trace, "id" | "sql" | "time" | "summary">;
+
+// ---- The Data tab: what is in the database. None of this is traced. ----
+
+export interface CatalogColumn {
+  name: string;
+  type: string;
+  nullable: boolean;
+  default: string | null;
+  primaryKey: boolean;
+}
+
+export interface CatalogIndex {
+  name: string;
+  columns: string[];
+  method: string; // btree, hash, gin, ...
+  unique: boolean;
+  primary: boolean;
+  bytes: number;
+  pages: number;
+}
+
+export interface ForeignKey {
+  name: string;
+  from: { schema: string; table: string; columns: string[] };
+  to: { schema: string; table: string; columns: string[] };
+}
+
+export interface CatalogTable {
+  schema: string;
+  name: string;
+  relfilenode: number | null; // null for a partitioned table, which has no file of its own
+  description: string | null;
+  /** Postgres's estimate, from the last vacuum or analyze. Null if there was none yet. */
+  rowEstimate: number | null;
+  pages: number;
+  bytes: number;
+  /** With its indexes and everything else that belongs to it. */
+  totalBytes: number;
+  fillfactor: number;
+  deadRows: number;
+  lastVacuum: string | null;
+  lastAutovacuum: string | null;
+  lastAnalyze: string | null;
+  lastAutoanalyze: string | null;
+  columns: CatalogColumn[];
+  indexes: CatalogIndex[];
+}
+
+export interface Catalog {
+  database: string;
+  schemas: string[];
+  tables: CatalogTable[];
+  foreignKeys: ForeignKey[];
+}
+
+export interface RowsRequest {
+  schema: string;
+  table: string;
+  where?: string;
+  sort?: { column: string; desc: boolean };
+  page: number; // from 0
+}
+
+/** Values are Postgres's own text. For a table, the first three columns are ctid, xmin and xmax. */
+export interface Rows {
+  columns: string[];
+  rows: (string | null)[][];
+  /** There are more rows than these. */
+  more: boolean;
+}

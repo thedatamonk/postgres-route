@@ -38,6 +38,8 @@ To reach Postgres directly: `psql -h 127.0.0.1 -p 5433 -U postgres`.
 | `GET /runs` | Past runs: id, sql, time, summary |
 | `GET /runs/:id` | One saved trace |
 | `GET /pages/:relfilenode/:fork/:block` | What one page holds now (fork 0 = main). Reading it loads it into the buffer pool. |
+| `GET /catalog` | Tables, columns, indexes and foreign keys, for the Data tab |
+| `POST /browse/rows`, `/browse/sql` | Rows of a table, or of one read-only `SELECT`. Not traced and not saved. |
 | `POST /actions/checkpoint`, `/actions/vacuum` | Runs `CHECKPOINT` / `VACUUM` as a traced run |
 | `POST /actions/drop-caches` | Empties the buffer pool and the Linux page cache, and reconnects the traced session |
 | `POST /actions/reset-data` | Drops and reloads `users`, `users_spaced` and `orders`. Your edits to them are lost. |

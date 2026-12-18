@@ -36,7 +36,7 @@ Maps, timeline and WAL belong to the saved run. The page inspector reads the pag
 - One request at a time.
 - Only the first 200 result rows, 5,000 WAL records and 250,000 trace events of a run are kept. The app says so when WAL records or events were cut.
 - If your SQL leaves a transaction open, the tool commits it right after the run.
-- Only queries you run in the app are traced, not those from other programs.
+- Only SQL you run in the workbench is traced, not what the [Data tab](./data.md) reads or other programs do.
 
 > [!WARNING]
 > **Keep it on your own machine.** There is no login, and your SQL runs with full rights. The ports are open only to your own computer. Do not change that.

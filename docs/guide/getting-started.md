@@ -45,6 +45,8 @@ The tour opens by itself on your first visit. Later, press **Take the tour** at 
 | `users_spaced` | 1,000,000, the same rows | Its pages are 90% full, so an update can stay on the same page |
 | `orders` | 300,000 | Each order belongs to a user. It also has a second index, on `user_id` |
 
+To look at the tables and their columns, open the [Data tab](./data.md).
+
 You can create your own tables too. **Reset data** only touches these three.
 
 ## Stop it
